@@ -43,10 +43,14 @@ Durch Umfragen haben sich hauptsächlich folgende genutzte Datenhaltungssysteme 
 |-
 |Ilias
 |Open Source
-|    ?
+|Ja (Plugins)
 |-
 |PSSO
 |Proprietär 
+|    ?
+|-
+|HOPS
+|? 
 |    ?
 |}
 
@@ -55,10 +59,13 @@ WordPress ist ein kostenloses Werkzeug (ein sogenanntes "Content-Management-Syst
 Es bietet ein umfangreiches Plugin-System<ref name="wordpress_plugins">WordPress Plugin Handbook: https://developer.wordpress.org/plugins</ref> und ist gut anpassbar. Seit der Version 4.7 ist die REST-API fester Bestandteil von WordPress (vorher nur über Plugin möglich).<ref>WordPress 4.7 "Vaughan": https://wordpress.org/news/2016/12/vaughan/</ref>
 
 ==== Ilias ====
-TODO
+Ilias ist das an der TH genutzte Learning Management System, welches unter anderem die Möglichkeit bietet, dass Dozenten Gruppen zu Modulen zu erstellen können, in denen sich die Studenten einschreiben können. Es kann Kursmaterial angeboten werden, oder es können Dateien eingestellt werden, die beispielsweise zur Benotung gedacht sind. Ilias ist Open-Source-Software und es ist Plugin-fähig.<ref>https://docu.ilias.de/ilias.php?ref_id=42&obj_id=27029&cmd=layout&cmdClass=illmpresentationgui&cmdNode=2c&baseClass=ilLMPresentationGUI</ref>
 
 ==== PSSO ====
-TODO
+PSSO ist das Hochschul-Informations-Service-Portal der TH Köln. Es handelt sich hier um ein System zur Studiums- und Prüfungsverwaltung. Der Student kann sich dort unter anderem eine Liste seiner Module ausgeben lassen, die zu seinem Studiengang und seiner Prüfungsordnung gehören.
+
+==== HOPS ====
+HOPS steht für "Hochschul-Planungs-System" und wurde TH-intern von Prof. Dr. Heide Faeskorn-Woyke und Andre Kaspers entwickelt. HOPS ist eine Datenbank die mittels Relationen die Beziehungen zwischen den verschiedenen, an der TH relevanten Daten (Module, Räume, Dozenten, Semester, Studiengang etc.) abbildet. Daraus können beispielsweise Stundenpläne, Raumpläne generiert werden. HOPS bietet APIs an, die auch von der Projektbörse genutzt werden können.
 
 === Auswahl des geeigneten Systems ===
 Aufgrund der hohen Nutzungsrate, der Open-Source-Lizens, der Möglichkeit die Programmfunktionalität durch Plugins zu erweitern, sowie dem Umstand, dass in einem zeitlich begrenzten Praxisprojekt nicht alle Systeme berücksichtigt werden können, habe ich mich hier nach Rücksprache mit meinem betreuenden Professor auf die Entwicklung einer geeigneten Softwarelösung für '''WordPress''' beschränkt.
@@ -131,7 +138,7 @@ Dieses Plugin wird ebenfalls vom WordPress Team bereitgestellt. Es ermöglicht e
 ===== OAuth 1.0a WordPress Plugin: Installation =====
 Das offizielle Plugin "WordPress REST API – OAuth 1.0a Server" kann über die [https://wordpress.org/plugins/rest-api-oauth1/ WP-Plugins-Weboberfläche], oder per Konsole installiert werden.
 
-Für eine Installation über die Kosole empfiehlt es sich, das Git-Repository zu klonen. Im WordPress Plugins-Verzeichnis wird dafür folgendes eingegeben:
+Für eine Installation über die Konsole empfiehlt es sich, das Git-Repository zu klonen. Im WordPress Plugins-Verzeichnis wird dafür folgendes eingegeben:
 
 <code>git clone https://github.com/WP-API/OAuth1.git</code>
 
@@ -160,17 +167,44 @@ Für den OAuth Authentifizierungsablauf, muss zunächst einmal ein Klient in Wor
 # das Verifizierungstoken aus vorherigem Schritt übergeben wir der <code>.../oauth1/access</code> URL von Wordpress als Parameter. Weiterhin geben wir als "Consumer Key" und "Consumer Secret" unsere in WordPress erhaltenen Token, und für "Access Token" und "Token Secret" die in Schritt 1 erhaltenen, temporären Token im Autorisierungs-Header des folgenden Requests ein und führen ein "POST" aus
 # als Antwort erhalten wir nun unser permanentes Zugangstoken (Access-Token)
 # nach dem vorherigen Schritt verlieren die temporären Token ihre Gültigkeit. Daher muss der Autorisierungsfluss komplett neu gestartet werden, sollte bis dahin ein Fehler im Ablauf aufgetreten sein
-# mittels des permanenten Zugriffstoken können wir nun zum Beispiel Posts in WordPress über die REST Schnittstelle erzeugen. Dazu geben wir im Atorisierungs-Header den Consumer Key+Secret, unser permanentes Zugriffstoken + Secret, sowie als Body ein geeignetes JSON ein
+# mittels des permanenten Zugriffstoken können wir nun zum Beispiel Posts in WordPress über die REST Schnittstelle erzeugen. Dazu geben wir im Autorisierungs-Header den Consumer Key+Secret, unser permanentes Zugriffstoken + Secret, sowie als Body ein geeignetes JSON ein
 
 ==== Authentifizierungsplugin: OAuth2 ====
 Zum Zeitpunkt dieses Praxisprojekt wurde das offizielle OAuth2-WordPress-Plugin auf der Github-Seite als nicht funktionierende Beta-Version beschrieben<ref>OAuth 2.0 for WordPress https://github.com/WP-API/OAuth2</ref>. Diese Aussage wurde am 14. Februar 2019 geändert<ref>github-commit "Alter "beta" warning" https://github.com/WP-API/OAuth2/commit/213ad0df428330f14f742fcd6b8ed6520df4d82b</ref>, für mein Projekt dabei allerdings bereits nicht mehr berücksichtigt.
 
 ==== Authentifizierungsplugin: OAuth Single Sign On - SSO (OAuth client) ====
-TODO
-[https://wordpress.org/plugins/miniorange-login-with-eve-online-google-facebook/ Link]
+Um WordPress um OAuth2-Funktionalität zu erweitern, kann das Plugin "OAuth Single Sign On - SSO (OAuth client)" benutzt werden. Es ist aus der offiziellen Plugin-Datenbank von WordPress zu beziehen (Link am Ende dieses Abschnitts). Einige Funktionen sind der Bezahlversion vorenthalten. In der kostenlosen Grundversion unterstützt das Plugin lediglich eine Applikation, sowie eingeschränktes Attribut-Mapping und keine Rollen-Mappings.
+
+===== Konfiguration =====
+In Keycloak muss ein Client vom "Access-Type" "Confidential" angelegt werden: 
+
+[[https://i.ibb.co/9Zq0434/kc-config1.png]]
+
+Außerdem ist noch die Redirect-URI zu WordPress anzugeben:
+
+[[https://i.ibb.co/1ZNGNf0/kc-config2.png]]
+
+Die Seite kann nun gespeichert werden. Daraufhin erscheint die Registrierkarte "Credentials" am oberen Bildschirmrand. In dieser Registrierkarte wählt man nun den Client Authenticator "Client-Id and Secret" aus und erhält das Geheimnis das wir später für die Konfiguration des WordPress-OAuth-Plugins benötigen. In der Registrierkarte "Roles" ist nun noch die Rolle "user" hinzuzufügen und zu speichern.
+
+Über das WordPress Dashbord sind jetzt die Einstellungen für das OAuth2-Plugin vorzunehmen:
+Im Menü "miniOrange OAauth" klickt man nun auf "Configure OAuth" und danach auf "Add Application". Die folgenden Einstellungen sind anzupassen:
+
+[[https://i.ibb.co/7VCsk6B/wp-plugin1-config1.png]]
+
+Die Pfade zu den geforderten Endpunkten können der [https://www.keycloak.org/docs/3.0/securing_apps/topics/oidc/oidc-generic.html Keycloak Dokumentation] entnommen werden. 
+Jetzt kann gespeichert werden. Sollten die Eingaben korrekt sein, sollte die Schaltfläche "Test Configuration" jetzt eine Tabelle mit Attributsnamen und Attributswerten des Keycloak Klienten angezeigt werden. Davon sind die Schlüsselnamen (nicht die Werte) für "Email" und "First Name" in das entsprechende Feld der Plugin-Einstellungen einzutragen:
+
+[[https://i.ibb.co/3vYHnJG/wp-plugin1-config2.png]]
+
+Nach dem speichern muss jetzt noch das "miniOrange OAuth Widged" in die Blog-Sidebar gezogen werden. Dafür besucht man die Widgets-Seite von WordPress: Appearance &#8594; Widgets
+
+[https://wordpress.org/plugins/miniorange-login-with-eve-online-google-facebook/ Link zum Plugin]
 
 ==== Authentifizierungsplugin: OpenID Connect Generic ====
-TODO
+Dieses Plugin bietet ähnliche Funktionalität wie das miniOrange Plugin. Bei der Konfiguration kann analog zu dem oben beschriebenen OAuth2-Plugin vorgegangen werden.
+
+Das Einstellungsmenü ist über "Settings" &#8594; "OpenID Connect Client" in WordPress zu erreichen.
+
 [https://wordpress.org/plugins/daggerhart-openid-connect-generic/ Link]
 
 == Implementierung ==
@@ -661,7 +695,7 @@ $keycloak_access_token = extract_keycloak_access_token($token_response);
 $data = wp_remote_post($url, array(
    'headers' => array( 'Content-Type' => 'application/json; charset=utf-8',
                        'Authorization' => 'Bearer ' . $keycloak_access_token),
-   'body' =>  //TODO body goes here
+   'body' =>  // body goes here
    'method' => 'POST'
 ));
 
@@ -844,6 +878,9 @@ Hier wird die URL zur Projektbörse-API gespeichert. Mit <code>$options = get_op
 Danach wird das Input-Element definiert. Wie im Beispiel muss <code>id</code> den Schlüsselnamen enthalten, <code>name</code> muss den Namen des Einstellungsarrays haben und auf den Schlüsselnamen verweisen. Um den bisher gespeicherten Eintrag anzuzeigen, lädt man unter <code>value</code> den entsprechenden Eintrag den wir vorher in <code>$options</code> gespeichert haben.
 
 == Ausblick ==
+Mit dem Abschluss dieses Projekts steht die Kernfunktionalität des WordPress Plugins. Das Plugin erfüllt die an das Projekt gestellten Anforderungen. Es sind jedoch noch weitere Merkmale denkbar, die die Benutzbarkeit und den Funktionsumfang verbessern können. Es sollen die Projekt-Metadaten nicht nur in der Projektbörse innerhalb der Beiträge angezeigt werden, sondern auch in WordPress. Außerdem soll klar werden, um welche Projektart es sich handelt (Praxisprojekt/Bachelorarbeit/Masterarbeit). Die wichtigste Erweiterung soll jedoch eine Art Synchronisationsmöglichkeit sein: es soll möglich sein, Projekte unter bestimmten Bedingungen aus der Projektbörse zu importieren. Weiterhin soll möglich sein, eigene Projekte aus WordPress (und gegebenenfalls aus der Projektbörse) gleichzeitig zu löschen.
+
+Mit diesen Verbesserungen soll sich die an dieses Projekt anschließende Bachelorarbeit befassen.
 
 == Einzelnachweise ==
 <references/>
