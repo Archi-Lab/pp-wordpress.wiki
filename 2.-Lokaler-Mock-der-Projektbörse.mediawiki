@@ -1,1 +1,477 @@
-TODO
+__INHALTSVERZEICHNIS__
+
+== Motivation ==
+Zum Zeitpunkt des Starts dieses Praxisprojekts waren noch nicht alle Funktionen der Projekt- und Themenbörse implementiert. Aus diesem Grund und aus Gründen der Flexibilität war es nötig, die Projektbörse lokal nachzubilden (zu "mocken"). Ich habe eine Spring-Boot Anwendung geschrieben, welche die wichtigsten Funktionen des Backends der Projektbörse implementiert. Das sind elementare REST-Operationen für das Speichern und Verwalten von Projekt-Beiträgen in einer Datenbank. Außerdem gibt es noch eine Startseite die mittels Browser-Benutzeroberfläche Projekteingaben unterstützt.
+
+Obwohl dieser Service unabdingbarer Bestandteil meines Projekts ist, werde ich hier nicht detailliert auf die Implementierung eingehen, da er nur zu Testzwecken dient und eigentlich nicht nötig wäre, wenn die Projekt- und Themenbörse vollständig implementiert wäre. Primär soll hier ein Eindruck über den Funktionsumfang und Zeitaufwand der nachgebildeten Projektbörse entstehen.
+
+== API Dokumentation ==
+Die folgenden HTML-Verben werden insgesamt unterstützt: GET, POST, DELETE
+
+Folgende Endpunkte existieren:
+
+=== Startseite (GET) ===
+Auf dieser Seite kann man Projekte eingeben und es werden alle Einträge in der Projekt-Datenbank in einer Tabelle dargestellt.
+
+Endpunkt: <code>/</code>
+
+Beispiel: <code>http://localhost:8045/</code>
+
+----
+=== Alle Projekt-Posts auflisten (GET) ===
+
+Endpunkt: <code>/posts</code>
+
+Beispiel: <code>http://localhost:8045/posts</code>
+
+----
+
+=== Ein einzelnes Projekt auflisten (GET) ===
+
+Endpunkt: <code>/posts/id/{id}</code>
+
+Beispiel: <code>http://localhost:8045/posts/id/2</code>
+
+----
+
+=== Nur die Projekttitel auflisten (GET) ===
+
+Endpunkt: <code>/posts/titles</code>
+
+Beispiel: <code>http://localhost:8045/posts/titles</code>
+
+----
+
+=== Projekt hinzufügen (POST) ===
+
+Endpunkt: <code>/posts/add?title={title}&content={content}&status=publish</code>
+
+Beispiel: <code>http://localhost:8045/posts/add?title=[PP] Basteln mit Herz&content=Dies ist die Beschreibung&status=publish</code>
+
+----
+
+=== Projekt löschen (GET) ===
+
+Endpunkt: <code>/posts/delete?id={id}</code>
+
+Beispiel: <code>http://localhost:8045/posts/delete?id=2</code>
+
+----
+
+=== Alle Projekte löschen (DELETE) ===
+
+Endpunkt: <code>/posts/deleteall</code>
+
+Beispiel: <code>http://localhost:8045/posts/deleteall</code>
+
+----
+
+=== Projekt via JSON-REST-Anfrage hinzufügen (POST) ===
+
+Endpunkt: <code>/posts/jsonadd</code>
+
+==== Erwartetes JSON Format ====
+
+<source lang=json>
+    {
+       "title": "{title}",
+       "content": "{content}",
+       "status": "publish",
+       "course": "{course name}",
+       "start": "{project start date}",
+       "end": "{project end date}",
+       "max_party": "{max number participants}",
+       "tags": "{comma separated tags}"
+    }
+</source>
+
+== Implementierung ==
+Die nach dem MVC-Prinzip implementierte Dummy-Projektbörse bietet eine einfache Rest-API anbietet, die grundlegende CR(U)D Funktionalität bietet. Zur Realisierung wurde das Spring-Framework<ref>Spring Webseite https://spring.io/</ref> benutzt mit dem es möglich ist, sehr schnell lauffähige RESTful-Web-Services zu entwickeln.
+
+=== MainController: Endpunkte ===
+Innerhalb des Rest-Controllers werden alle Endpunkte definiert:
+
+==== Beitrag über Parameter hinzufügen ====
+<code>MainController.java</code>
+<source lang=java>
+    @Autowired
+    private PostRepository postRepository;
+
+    @GetMapping(path="/posts/add")
+    public @ResponseBody
+    String addPost (@RequestParam String title
+            , @RequestParam String content, @RequestParam String status) {
+        Posts n = new Posts();
+        n.setTitle(title);
+        n.setContent(content);
+        n.setStatus(status);
+        postRepository.save(n);
+        return "Saved <a href=\"http://localhost:8045/posts\"><br><br>Back to Posts</p>";
+    }
+</source>
+Injiziert ein Bean vom Typ <code>PostRepository</code> welches das Interface <code>CrudRepository</code> implementiert um grundlegende Datenbankfunktionen zu realisieren. Die GET-Ressource <code>/posts/add</code> akzeptiert drei Parameter (Titel, Inhalt, Status) die als Rest-Parameter die z.B. über das Adressfeld des Browsers eingegeben werden können und anschließend in das Repository gespeichert werden.
+
+==== JSON Beitrag zur Datenbank hinzufügen ====
+
+<code>MainController.java</code>
+<source lang=java>
+    @PostMapping(path="/posts/jsonadd")
+    public ResponseEntity addJsonPost (@RequestBody Map<String,String> body) {
+
+        Posts n = new Posts();
+        n.setTitle(body.get("title"));
+        n.setContent(body.get("content"));
+        n.setStatus(body.get("status"));
+        n.setCourse(body.get("course"));
+        n.setStart(body.get("start"));
+        n.setEnd(body.get("end"));
+        n.setMax_party(body.get("max_party"));
+        n.setTags(body.get("tags"));
+        n.setUser_login(body.get("user_login"));
+
+        if(n.getContent()==null || n.getStatus()==null|| n.getTitle()==null)
+            return new ResponseEntity<>("Error: Missing or invalid JSON Key(s).", null, HttpStatus.BAD_REQUEST);
+        else
+            return new ResponseEntity<>(postRepository.save(n),HttpStatus.OK);
+    }
+</source>
+Das eingehende JSON-Schlüssel-Werte-Paare werden in eine String-Map umgewandelt. Die Schlüssel "Titel", "Inhalt" und "Status" sind obligatorisch, alle anderen Schlüssel sind optional. Sollten mindestens die obligatorischen Schlüssel vorhanden sein, so werden die Schlüssel-Werte-Paare in der Datenbank gespeichert und HttpStatus "200" zurück gesendet. Anderenfalls wird nichts gespeichert und ein Fehlercode gesendet. Die Ressource akzeptiert POST-Anfragen.
+
+==== Einzelnen Beitrag löschen ====
+
+<code>MainController.java</code>
+<source lang=java>
+    @GetMapping(path="/posts/delete")
+    public @ResponseBody
+    String deletePost (@RequestParam int id) {
+
+        if(postRepository.existsById(id)) {
+            postRepository.deleteById(id);
+            return "Post " + id + " deleted <a href=\"http://localhost:8045/posts\"><br><br>Back to Posts</p>";
+        }
+        else
+            throw new ResourceNotFoundException();
+    }
+</source>
+Löscht einen einzelnen Beitrag anhand der ID aus der Datenbank. Die Ressource akzeptiert GET-Anfragen.
+
+==== Alle Beiträge löschen ====
+
+<code>MainController.java</code>
+<source lang=java>
+    @RequestMapping(path="/posts/deleteall", method = RequestMethod.DELETE)
+    public @ResponseBody String deleteAllPosts() {
+        // Clears the database
+        postRepository.deleteAll();
+        return "Database erased";
+    }
+</source>
+Löscht alle Einträge aus der Datenbank. Die Ressource akzeptiert ausschließlich DELETE-Anfragen.
+
+==== Alle Beiträge auflisten ====
+
+<code>MainController.java</code>
+<source lang=java>
+    @GetMapping(path="/posts")
+    public @ResponseBody List<Posts> getAllPosts() {
+        return postRepository.findAll();
+    }
+</source>
+Listet alle in der Datenbank gespeicherten Beiträge auf. Die Ressource akzeptiert GET-Anfragen.
+
+==== Nur die Beitrgstitel auflisten ====
+
+<code>MainController.java</code>
+<source lang=java>
+    @GetMapping(path="/posts/titles")
+    public @ResponseBody List<TitleOnly> getOnlyTitles() {
+        List<Posts> before = postRepository.findAll();
+        List<TitleOnly> after = new ArrayList<>();
+
+        for(Posts element : before){
+            after.add(new TitleOnly(element.getTitle()));
+        }
+        return after;
+    }
+</source>
+Beispielimplentierung um sich nur die Beitragstitel anzeigen zu lassen. Dazu ist es notwendig eine abgewandelte Entität zu definieren, in der nur die Titel definiert sind. Für jedes Element des Post-Objekts wird jetzt nur der Titel in das TitleOnly-Objekts kopiert und zurückgegeben. Die Ressource akzeptiert GET-Anfragen.
+
+==== Einzelne Beiträge anhand der ID anzeigen ====
+
+<code>MainController.java</code>
+<source lang=java>
+@GetMapping(path = "/posts/id/{id}")
+    public @ResponseBody Optional getByID(@PathVariable int id) {
+        if(postRepository.existsById(id))
+            return postRepository.findById(id);
+        else
+            throw new ResourceNotFoundException();
+    }
+</source>
+Zeigt Beiträge anhand der ID an. Die Ressource akzeptiert GET-Anfragen.
+
+=== HtmlController: Funktionalität ===
+Um eine HTML-Seite im Root-Endpunkt mit Thymeleaf<ref>Thymeleaf https://www.thymeleaf.org/</ref> anzeigen zu können, wird hier noch ein weiterer Controller definiert, der die Kommunikation zwischen Datenbank und der View übernimmt.
+
+<code>HtmlController.java</code>
+<source lang=java>
+@Controller
+public class HtmlController {
+
+    @Autowired
+    private PostRepository postRepository;
+
+    @Autowired
+    private HttpServletRequest request;
+
+    @GetMapping("/")
+    public String postsForm(Model model) {
+        model.addAttribute("addPost", new Posts());
+        model.addAttribute("posts", postRepository.findAll());
+        model.addAttribute("sendToWp", new PostToWp(1L,"send"));
+        return "posts";
+    }
+
+    @PostMapping("/")
+    public String postsSubmit(@ModelAttribute("addPost") Posts posts, @ModelAttribute("sendToWp") PostToWp sendToWp) throws IOException, AuthenticationException {
+        if(sendToWp.getName() != null) {
+
+            System.out.println("Send this data to WordPress: YES");
+
+            CloseableHttpClient client = HttpClients.createDefault();
+            HttpPost httpPost = new HttpPost("http://localhost/wp/wordpress/wp-json/wp/v2/posts");
+            httpPost.setEntity(new StringEntity(json));
+            UsernamePasswordCredentials creds = new UsernamePasswordCredentials("restauthor", "^ZhgK3E%Hm5Sm5#vTHy6X3)X");
+            httpPost.setHeader("Content-type", "application/json");
+            httpPost.addHeader(new BasicScheme().authenticate(creds, httpPost, null));
+            CloseableHttpResponse response = client.execute(httpPost);
+            client.close();
+    }
+        else {
+            System.out.println("Send this data to WordPress: NO");
+        }
+        posts.setStatus("publish");
+        postRepository.save(posts);
+        return "redirect:";
+    }
+}
+</source>
+Für den Wurzel-Endpunkt wird die Funktion <code>postsForm</code> aufgerufen, welche ein Model-Objekt definiert über das man Attribute festlegen kann, auf  die die View (via Thymeleaf) zugreifen kann. In disem Fall kann über die Nachricht "addPost" zu Beispiel Instanzen vom Typ "Post" gebildet werden, mittels "posts" können alle Datenbankeinträge gelesen werden und "sendToWp" definiert, ob ein Beitrag auch versendet werden soll. Der Rückgabestring dieser Funktion bezieht sich auf den Namen der HTML-Datei, die im "templates"-Ordner definiert wurde.
+
+In der mit der <code>@PostMapping</code> Annotation markierten Funktion <code>postsSubmit</code> wird der Code ausgeführt, nachdem auf der Thymeleaf-Webseite die "Submit-Schaltfläche" angeklickt wurde. In diesem Fall wird ermittelt ob das "Auch an Projektbörse senden" Häkchen gesetzt wurde um dann die Übermittlung des Projektbeitrags an WordPress zu vollziehen (hier per <code>httpPost</code> und Basic-Authentication). Das persistieren der Daten geschieht mittels <code>postRepository.save(posts);</code>. Die Seite kann am einfachsten neu geladen werden, indem man den String <code>redirect:</code> zurück gibt. Somit werden eventuell neue Beiträge direkt angezeigt.
+
+=== View via Thymeleaf ===
+
+<code>posts.html</code>
+<source lang=html>
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <title>Dummy Projektbörse THK</title>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <link rel="stylesheet" href="../static/pboerse.css" th:href="@{/pboerse.css}" />
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+</head>
+<body>
+<div class="pagelayout">
+    <div class="">
+        <h1>Enter Project Post:</h1>
+        <form action="#" th:action="@{/}" method="post" id="post-form">
+            <p><input type="text" th:field="*{addPost.title}" placeholder="Post Title..." maxlength="200"/><br /></p>
+            <p><textarea placeholder="Write Post Content here..." th:field="*{addPost.content}" maxlength="2000" ></textarea></p>
+            <label for="pb_wporg_course">Studiengang</label>
+            <select id="pb_wporg_course" name="pb_wporg_course[]" th:field="*{addPost.course}" multiple="multiple" size="6">
+            </select>
+            <script>
+                let multibox = $('#pb_wporg_course');
+
+                multibox.empty();
+                multibox.prop('selectedIndex', 0);
+                
+                const url = 'https://gptest.archi-lab.io/studyCourses';
+
+                // Populate dropdown with list of study-courses
+                $.getJSON(url, function (data) {
+                    $.each(data._embedded, function (i, object) {
+                        $.each(object, function(key, entry) {
+                            multibox.append($('<option></option>').attr('value', entry._links.self.href).text(entry.name+" "+"("+entry.academicDegree+")"));
+                        })
+                    })
+                });
+            </script>
+            <p>
+                <label th:for="addPost.start" th:text="'Startdatum:'"></label>
+                <input type="date" th:field="*{addPost.start}" maxlength="50"/>
+            </p>
+            <p>
+                <label th:for="addPost.end" th:text="'Enddatum:'"></label>
+                <input type="date" th:field="*{addPost.end}" maxlength="50"/>
+            </p>
+            <p>
+                <label th:for="addPost.max_party" th:text="'Max. Teilnehmerzahl:'"></label>
+                <input type="number" th:field="*{addPost.max_party}" min="1" max="999" th:placeholder="'1 - 999'"/>
+            </p>
+            <p>
+                <label th:for="addPost.tags" th:text="'Tags:'"></label>
+                <input type="text" th:field="*{addPost.tags}" placeholder="(tag1, tag2, ...)" maxlength="999"/>
+            </p>
+            <div>
+                <input type="checkbox" th:field="*{sendToWp.name}" th:value="false"/>
+                <label th:text="'Also send to WordPress?'"></label>
+            </div>
+            <p><input type="submit" value="Submit" /> <input type="reset" value="Reset" /></p>
+        </form>
+    </div>
+    <br />
+    <hr>
+    <br />
+    <h1>Project-Database:</h1>
+        <div id="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Title</th>
+                        <th>Content</th>
+                        <th>Course</th>
+                        <th>Start</th>
+                        <th>End</th>
+                        <th>Max. Part.</th>
+                        <th>Tags</th>
+                        <th>User</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="posts : ${#lists.sort(posts)}">
+                        <td th:text="${posts.id}">1</td>
+                        <td th:text="${posts.title}">Title ...</td>
+                        <td th:text="${posts.content}">Content ...</td>
+                        <td th:text="${posts.course}">Course ...</td>
+                        <td th:text="${posts.start}">Start ...</td>
+                        <td th:text="${posts.end}">End ...</td>
+                        <td th:text="${posts.max_party}">Participants ...</td>
+                        <td th:text="${posts.tags}">Tags ...</td>
+                        <td th:text="${posts.user_login}">Tags ...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+</div>
+</body>
+</html>
+</source>
+Die View ist ein durch Thymeleaf erweitertes HTML-Dokument. Es ermöglicht dem Benutzer ein Projekt einzugeben, Projekte an WordPress zu versenden, sowie alle bisherigen Projekte in Tabellenform anzusehen. Thymeleaf übernimmt dabei die Vermittlung zwischen View und Controller: die spezielle Thymeleaf-Notation ist prinzipiell die HTML-Syntax mit vorangestelltem <code>th:</code> gefolgt von der im <code>HtmlController</code> definierten Nachricht. Über diese Nachricht hat man Zugriff auf die dahinterstehenden Java-Methoden der Instanz. Beispielsweise kann man durch ein Eingabefeld mittels <code><input type="text" th:field="*{addPost.title}" [...]</code> den im Textfeld eingegebenen String im "title" Attribut der Posts-Instanz (wie im HtmlController definiert) speichern, sobald die Submit-Schaltfläche betätigt wurde.
+Der Inhalt der Multi-Dopbox wird hier über die API der Projektbörse mittels JQuery-Script ermittelt.
+=== Model ===
+Die Entität, die die Datenstruktur die im View angezeigt wird beschreibt, ist hier Hauptsächlich in der Posts-Klasse definiert:
+
+<code>Posts.java</code>
+<source lang=java>
+@Entity
+public class Posts implements Comparable<Posts>{
+    @Id
+    @GeneratedValue(strategy= GenerationType.AUTO)
+    private int id;
+    private String title;
+    private String content;
+    private String status;
+    private String course;
+    private String start;
+    private String end;
+    private String max_party;
+    private String tags;
+    private String user_login;
+
+    public Posts() {
+    }
+
+    public Posts(String title, String content, String status, String course, String start, String end, String max_party, String tags, String user_login) {
+        this.title = title;
+        this.content = content;
+        this.status = status;
+        this.course = course;
+        this.start = start;
+        this.end = end;
+        this.max_party = max_party;
+        this.tags = tags;
+        this.user_login = user_login;
+    }
+
+   // getter and setter ...
+
+    @Override
+    public int compareTo(Posts posts) {
+        //change sides to order the ID ascending/descending on the HTML page:
+        return posts.getId()-this.getId();
+    }
+}
+</source>
+Für das Praxisprojekt sind hier neben den Standard-Attributen (Titel, Inhalt, Status) zusätzliche, mögliche Beispieldaten eines Projekt-Posts definiert, um verschiedene Datentypen zu testen. Die Klasse implementiert das Interface <code>Comparable</code> und somit auch die Methode <code>compareTo</code> welche die Vergleichslogik enthält, um die auf der HTML-Seite angezeigte Tabelle absteigend nach ID zu sortieren.
+=== Keycloak ===
+Soll der Zugriff auf die Projektbörse durch Keycloak geschützt sein, so ist es notwendig die Anwendung für Keycloak zu registrieren. Es sei hier angenommen, dass ein einsatzbereiter Keycloak-Server bereits installiert ist (in diesem Fall habe ich einen lokalen Server zu Testzwecken installiert und eingerichtet) sowie ein Client für diesen Service korrekt eingerichtet ist. Im folgenden wird beschrieben, wie man eine Spring-Boot Anwendung bei Keycloak registriert.
+
+==== Abhängigkeiten ====
+<code>pom.xml</code>
+<source lang=xml>
+<dependency>
+    <groupId>org.keycloak</groupId>
+    <artifactId>keycloak-spring-boot-starter</artifactId>
+    <version>4.8.3.Final</version>
+</dependency>
+<dependency>
+    <groupId>org.keycloak</groupId>
+    <artifactId>keycloak-spring-security-adapter</artifactId>
+    <version>4.8.3.Final</version>
+</dependency>
+<dependency>
+    <groupId>org.springframework.security</groupId>
+    <artifactId>spring-security-core</artifactId>
+    <version>5.1.4.RELEASE</version>
+</dependency>
+</source>
+==== Adapter-Konfiguration ====
+<code>application.properties</code>
+<source>
+keycloak.auth-server-url=http://localhost:8180/auth
+keycloak.realm=pboerse
+keycloak.resource=pbclient
+keycloak.public-client=true
+keycloak.security-constraints[0].authRoles[0]=user
+keycloak.security-constraints[0].securityCollections[0].patterns[0]=/*
+</source>
+<code>keycloak.auth-server-url</code> ist die URL zum Autorisierungsendpunkt von Keycloak, <code>keycloak.realm</code> ist der Name des Realms auf dem der Service laufen soll, <code>keycloak.resource</code> ist der Name des KC-Klienten, <code>keycloak.public-client</code> definiert den Zugangstyp (in diesem Fall handelt es sich um einen öffentlichen Klienten, der ohne Client-Secret angemeldet wird), <code>keycloak.security-constraints[0].authRoles[0]</code> stellt sicher, dass die Anfrage an die entsprechende Ressource nur autorisiert wird, wenn der Aufrufer die Rolle <code>user</code> hat. <code>keycloak.security-constraints[0].securityCollections[0].patterns[0]=/*</code> definiert die geschützte Ressource die durch Keycloak abgesichert sein soll. In diesem Fall sind alle Ressourcen ab dem Wurzel-Endpunkt durch Keycloak geschützt.
+
+=== Datenbank ===
+Für die Datenhaltung der Beiträge in diesem Projekt habe ich mich für eine MySQL-Datenbank entschieden. Sie ist schnell und einfach einzurichten, komfortabel mit Spring anzusteuern und erfüllt die geringen Anforderungen die dieses Projekt stellt, problemlos.
+
+Auf die Installation einer MySQL-Datenbank für die verschiedenen Betriebssysteme gehe ich an dieser Stelle nicht ein.
+
+Um eine MySQL-Datenbank in Spring einzubinden, sind beispielhaft folgende Schritte notwendig:
+
+<code>pom.xml</code>
+<source lang=xml>
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-jpa</artifactId>
+</dependency>
+<dependency>
+    <groupId>mysql</groupId>
+    <artifactId>mysql-connector-java</artifactId>
+</dependency>
+</source>
+
+Um die Datenbank einzubinden, müssen folgende Daten festgelegt werden:
+
+<code>application.properties</code>
+<source>
+spring.jpa.hibernate.ddl-auto=update
+spring.datasource.url=jdbc:mysql://localhost:3306/pb_dummy
+spring.datasource.username=myusername
+spring.datasource.password=mypassword
+</source>
+Mit <code>spring.jpa.hibernate.ddl-auto=update</code> wird festgelegt, wie "Hibernate" die DDL erstellt. Mit der Einstellung <code>update</code> vergleicht Hibernate das Objektmodell mit dem Datenbankschema und passt die Tabelle anhand der Differenz an.<ref>Baeldung: Guide on Loading Initial Data with Spring Boot https://www.baeldung.com/spring-boot-data-sql-and-schema-sql</ref> In diesem Modus löscht Hibernate keine Tabellen oder Daten.
+Mit <code>spring.datasource.url</code> wird die URL zu der Datenbank festgelegt. <code>spring.datasource.username</code> und <code>spring.datasource.password</code> sind die Zugangsdaten zur Datenbank.
+
+
+== Einzelnachweise ==
+<references/>
